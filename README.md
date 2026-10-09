@@ -56,7 +56,7 @@ node-cli backup create --source /data --mode bridge
 
 ## Running on QNAP
 
-See `docs/qnap-storage-node.md` for QNAP-specific setup (Container Station, volume mounts, persistence).
+See [iowap-docs → storage/qnap.md](https://github.com/iowap-org/iowap-docs/blob/main/storage/qnap.md) for QNAP-specific setup (Container Station, volume mounts, persistence).
 
 ## Building
 
@@ -66,8 +66,8 @@ The handlers and Python source are designed to run inside the **iowap-node-base*
 
 Full documentation in [iowap-org/iowap-docs](https://github.com/iowap-org/iowap-docs):
 
-- `docs/storage/storage.md` — storage capabilities & bridge mode
-- `docs/storage/qnap-storage-node.md` — QNAP deployment
+- [storage/storage.md](https://github.com/iowap-org/iowap-docs/blob/main/storage/storage.md) — storage capabilities & bridge mode
+- [storage/qnap.md](https://github.com/iowap-org/iowap-docs/blob/main/storage/qnap.md) — QNAP deployment
 
 ## License
 
