@@ -50,8 +50,8 @@ echo '{"args": {}}' | python3 handlers/list.py
 For files >50 MB, the storage node uses **ephemeral bridge routes** — direct streaming between caller and storage without relay buffering:
 
 ```bash
-node-cli bridge upload bigfile.iso --channel
-node-cli backup create --source /data --mode bridge
+iowap-cli bridge upload bigfile.iso --channel
+iowap-cli backup create --source /data --mode bridge
 ```
 
 ## Running on QNAP
