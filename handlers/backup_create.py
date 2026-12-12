@@ -26,7 +26,14 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from _common import _emit, _fail, _read_payload, _require, _safe_filename  # noqa: E402
+from _common import (  # noqa: E402
+    _emit,
+    _fail,
+    _read_payload,
+    _read_relay_token,
+    _require,
+    _safe_filename,
+)
 from backup_common import (  # noqa: E402
     backup_dir,
     new_manifest,
@@ -122,17 +129,18 @@ def main() -> None:
 
 
 def _stream_artifact(artifact_id: str, target: Path) -> int:
-    """Stream a relay artifact into ``target`` chunkwise (no full-RAM load)."""
+    """Stream a relay artifact into ``target`` chunkwise (no full-RAM load).
+
+    The token is read via ``_common._read_relay_token`` so both token-file
+    layouts (bare token and JSON envelope) stream without a 401.
+    """
     import httpx  # noqa: PLC0415
 
     base_url = os.environ.get("RELAY_BASE_URL", "")
     token_file = os.environ.get("RELAY_TOKEN_FILE", "")
     if not base_url or not token_file:
         _fail("artifact_id mode requires RELAY_BASE_URL and RELAY_TOKEN_FILE")
-    try:
-        token = Path(token_file).read_text().strip()
-    except OSError as exc:
-        _fail(f"cannot read RELAY_TOKEN_FILE: {exc}")
+    token = _read_relay_token(token_file)
     url = f"{base_url.rstrip('/')}/relay/v2/storage/files/{artifact_id}"
     try:
         with httpx.stream(
@@ -140,6 +148,12 @@ def _stream_artifact(artifact_id: str, target: Path) -> int:
             headers={"Authorization": f"Bearer {token}"},
             follow_redirects=True, timeout=300,
         ) as resp:
+            if resp.status_code == 401:
+                _fail(
+                    "artifact download failed: 401 Unauthorized — relay rejected the node "
+                    "token (RELAY_TOKEN_FILE may be legacy/plain: current files hold the "
+                    'bare token or the JSON envelope {"token": ...})'
+                )
             resp.raise_for_status()
             total = 0
             with target.open("wb") as f:

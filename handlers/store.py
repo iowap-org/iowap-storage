@@ -34,6 +34,7 @@ from _common import (  # noqa: E402
     _ensure_base,
     _fail,
     _read_payload,
+    _read_relay_token,
     _require,
     _safe_path,
 )
@@ -139,11 +140,10 @@ def _stream_artifact(artifact_id: str, target: Path, base_url: str, token_file: 
     """
     import httpx  # noqa: PLC0415 — imported lazily so the handler still works for inline mode when httpx is absent
 
-    token = ""
-    try:
-        token = Path(token_file).read_text().strip()
-    except OSError:
-        _fail(f"cannot read RELAY_TOKEN_FILE: {token_file}")
+    # Unwrap-aware read: the token file holds either the bare token or the
+    # JSON envelope {"token": ...} — a raw read broke artifact streaming
+    # with 401 under envelope tokens (IOWAP-STORAGE-01, live-confirmed).
+    token = _read_relay_token(token_file)
 
     url = f"{base_url.rstrip('/')}/relay/v2/storage/files/{artifact_id}"
     try:
@@ -154,6 +154,12 @@ def _stream_artifact(artifact_id: str, target: Path, base_url: str, token_file: 
             follow_redirects=True,
             timeout=300,
         ) as resp:
+            if resp.status_code == 401:
+                _fail(
+                    "artifact download failed: 401 Unauthorized — relay rejected the node "
+                    "token (RELAY_TOKEN_FILE may be legacy/plain: current files hold the "
+                    'bare token or the JSON envelope {"token": ...})'
+                )
             resp.raise_for_status()
             total = 0
             with target.open("wb") as f:

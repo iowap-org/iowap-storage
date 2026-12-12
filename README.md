@@ -45,6 +45,17 @@ echo '{"args": {}}' | python3 handlers/list.py
 | `backup.restore` | Restore from backup |
 | `backup.delete` | Delete a backup |
 
+## Tests
+
+```bash
+python3 -m pytest -q   # handler suite: _safe_path boundary, token unwrap, env I/O
+```
+
+`conftest.py` puts `handlers/` on `sys.path` (the handlers import each
+other by bare module name) and sandboxes `RELAY_STORAGE_PATH` for the
+test run. Every test file also runs standalone:
+`python3 test_safe_path.py`, `python3 test_token_unwrap.py`.
+
 ## Bridge Mode
 
 For files >50 MB, the storage node uses **ephemeral bridge routes** — direct streaming between caller and storage without relay buffering:

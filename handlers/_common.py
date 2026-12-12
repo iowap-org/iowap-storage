@@ -147,10 +147,9 @@ def _note(message: str, kind: str = "info") -> None:
         return
     try:
         token = Path(token_file).read_text().strip()
-        if token.startswith("{"):
-            token = json.loads(token).get("token", token)
-    except (OSError, json.JSONDecodeError):
+    except OSError:
         return
+    token = _unwrap_token(token)
     try:
         import httpx  # noqa: PLC0415
 
@@ -163,6 +162,42 @@ def _note(message: str, kind: str = "info") -> None:
         )
     except Exception:  # noqa: BLE001 — best-effort, never break the pack
         pass
+
+
+def _unwrap_token(raw: str) -> str:
+    """Unwrap a relay token file payload to the bare bearer token.
+
+    Token files come in two layouts: the bare ``rt_...`` string or a JSON
+    envelope ``{"token": "rt_..."}`` (as written by the token agent).
+    Sending the whole envelope in the ``Authorization`` header is rejected
+    by the relay with 401 (live-confirmed — IOWAP-STORAGE-01), so every
+    token read goes through here. A ``{``-prefixed payload that is not
+    valid JSON, or has no ``token`` key, is returned unchanged (same
+    semantic as the pre-helper unwrap sites).
+    """
+    if raw.startswith("{"):
+        try:
+            return json.loads(raw).get("token", raw)
+        except json.JSONDecodeError:
+            pass
+    return raw
+
+
+def _read_relay_token(token_file: str) -> str:
+    """Read ``RELAY_TOKEN_FILE`` and return the bare bearer token.
+
+    Single shared read for the artifact-stream/bridge-route paths
+    (``store.py``/``backup_create.py`` used to ``read_text().strip()`` the
+    raw file, which broke with 401 under JSON-envelope tokens). Fails the
+    stage with the handler contract (JSON ``{"error": ...}``, exit 1) when
+    the file is not readable.
+    """
+    try:
+        raw = Path(token_file).read_text().strip()
+    except OSError as exc:
+        _fail(f"cannot read RELAY_TOKEN_FILE {token_file}: {exc}")
+        raise  # unreachable; _fail exits — keeps callers safe if it ever returns
+    return _unwrap_token(raw)
 
 
 def _ensure_base() -> None:
